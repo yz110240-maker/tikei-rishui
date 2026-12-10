@@ -1,6 +1,6 @@
 // שומר את קבצי המערכת בטלפון, כדי שהיא תיפתח מהר גם עם קליטה חלשה.
 // הנתונים עצמם תמיד מגיעים מהענן.
-const CACHE = 'lazy-app-v32';
+const CACHE = 'lazy-app-v33';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'blueprint.js', 'config.js', 'custom.js', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {

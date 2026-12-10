@@ -537,7 +537,7 @@
       <section class="card set"><h3>נתונים</h3>
         ${hasSamples ? `<button class="btn btn--ghost" data-clear-samples>מחיקת נתוני הדוגמה ותחילת עבודה</button>` : '<p class="muted">אין נתוני דוגמה. כל מה שכאן שלך.</p>'}
         <a class="btn btn--ghost" href="blueprint.html">${icon('structure')}מבנה המערכת</a>
-        ${LIVE ? `<p class="muted">מחובר בתור <span class="ltr">${esc(session?.user?.email || '')}</span></p><button class="btn btn--danger" data-logout>יציאה</button>` : `<p class="demo-note"><b>מצב הדגמה.</b> הנתונים נשמרים רק בדפדפן הזה. אחרי חיבור לענן המערכת עובדת מכל מכשיר, ועם הצוות.</p>`}
+        ${LIVE ? `<p class="muted">מחובר בתור <span class="ltr">${esc(session?.user?.email || '')}</span></p><div class="f" style="margin-top:14px"><label for="s-pass">סיסמה לכניסה (לכל המכשירים ולשתי האפליקציות)</label><div style="display:flex;gap:8px"><input id="s-pass" type="password" dir="ltr" autocomplete="new-password" data-new-pass placeholder="לפחות 8 תווים" style="flex:1;min-width:0"><button class="btn btn--primary btn--sm" data-set-pass>שמירה</button></div></div><button class="btn btn--danger" data-logout>יציאה</button>` : `<p class="demo-note"><b>מצב הדגמה.</b> הנתונים נשמרים רק בדפדפן הזה. אחרי חיבור לענן המערכת עובדת מכל מכשיר, ועם הצוות.</p>`}
       </section>
       ${hooks.settings.map(fn => fn(helpers)).join('')}
       <section class="card set"><h3>להוספה למסך הבית</h3>
@@ -672,6 +672,15 @@
       Demo.persist(); render(); toast('נתוני הדוגמה נמחקו. המערכת מוכנה לעבודה.');
       return;
     }
+    if (el.hasAttribute('data-set-pass')) {
+      const inp = root.querySelector('[data-new-pass]');
+      const pw = (inp && inp.value) || '';
+      if (pw.length < 8) { toast('הסיסמה צריכה לפחות 8 תווים'); return; }
+      const { error } = await sb.auth.updateUser({ password: pw });
+      if (error) { toast(/same/i.test(error.message) ? 'זו כבר הסיסמה שלך' : 'לא הצלחנו לשמור את הסיסמה'); return; }
+      inp.value = ''; toast('הסיסמה נשמרה. מעכשיו אפשר להיכנס איתה מכל מחשב.');
+      return;
+    }
     if (el.hasAttribute('data-logout')) { await sb.auth.signOut(); location.reload(); }
   });
 
@@ -764,20 +773,36 @@
   }
   function renderLogin() {
     root.innerHTML = `<div class="login"><form class="card" data-login>
-      <h1>${esc(BP.name)}</h1><p class="muted">נשלח לך קישור כניסה למייל. אין צורך בסיסמה.</p>
-      <div class="f"><label for="l-email">המייל שלך</label><input id="l-email" type="email" required dir="ltr" autocomplete="email"></div>
-      <button class="btn btn--primary" type="submit">שלחו לי קישור</button><p class="muted" data-login-note></p></form></div>`;
+      <h1>${esc(BP.name)}</h1><p class="muted">כניסה עם המייל והסיסמה שלך.</p>
+      <div class="f"><label for="l-email">המייל שלך</label><input id="l-email" name="email" type="email" required dir="ltr" autocomplete="username"></div>
+      <div class="f"><label for="l-pass">סיסמה</label><input id="l-pass" name="password" type="password" dir="ltr" autocomplete="current-password"></div>
+      <button class="btn btn--primary" type="submit" data-login-mode="pass">כניסה</button>
+      <button class="btn btn--ghost" type="submit" data-login-mode="link">אין לי סיסמה, שלחו לי קישור למייל</button>
+      <p class="muted" data-login-note></p></form></div>`;
     const form = root.querySelector('[data-login]');
     const note = form.querySelector('[data-login-note]');
     form.addEventListener('submit', async e => {
       e.preventDefault();
-      const btn = form.querySelector('button[type=submit]');
+      const mode = (e.submitter && e.submitter.dataset.loginMode) || 'pass';
       const email = form.querySelector('#l-email').value.trim().toLowerCase();
-      btn.disabled = true; note.textContent = 'שולח...';
+      const password = form.querySelector('#l-pass').value;
+      if (!email) { note.textContent = 'כתבו את המייל.'; return; }
+      const btns = form.querySelectorAll('button');
+      btns.forEach(b => { b.disabled = true; });
+      if (mode === 'pass') {
+        if (!password) { btns.forEach(b => { b.disabled = false; }); note.textContent = 'כתבו סיסמה. אם עוד לא קבעתם סיסמה, לחצו על "שלחו לי קישור".'; return; }
+        note.textContent = 'נכנס...';
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        btns.forEach(b => { b.disabled = false; });
+        if (error) { note.textContent = /invalid/i.test(error.message) ? 'המייל או הסיסמה לא נכונים. אם עוד לא קבעתם סיסמה, היכנסו פעם אחת עם קישור וקבעו אותה בהגדרות.' : 'הכניסה נכשלה. נסו שוב.'; return; }
+        location.reload();
+        return;
+      }
+      note.textContent = 'שולח...';
       const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split('#')[0] } });
-      btn.disabled = false;
-      if (error) { note.textContent = /rate|seconds|limit/i.test(error.message) ? 'נשלחו יותר מדי קישורים. חכו קצת ונסו שוב.' : 'לא הצלחנו לשלוח. בדקו את המייל ונסו שוב.'; return; }
-      note.innerHTML = `שלחנו קישור ל-<span class="ltr">${esc(email)}</span>. פתחו את המייל במכשיר הזה ולחצו על "Sign in". לפעמים הוא מגיע לקידומי מכירות או לספאם.`;
+      btns.forEach(b => { b.disabled = false; });
+      if (error) { note.textContent = /rate|seconds|limit/i.test(error.message) ? 'נשלחו יותר מדי קישורים. אפשר לשלוח רק 2 בשעה. חכו קצת ונסו שוב.' : 'לא הצלחנו לשלוח. בדקו את המייל ונסו שוב.'; return; }
+      note.innerHTML = `שלחנו קישור ל-<span class="ltr">${esc(email)}</span>. פתחו את המייל בדפדפן הזה ולחצו עליו. אחרי הכניסה כדאי לקבוע סיסמה בהגדרות.`;
     });
   }
 
