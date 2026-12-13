@@ -56,7 +56,7 @@ window.BLUEPRINT = {
       board: true,
       fields: [
         { id: 'project', label: 'תיק', type: 'relation', table: 'projects', required: true },
-        { id: 'dept', label: 'מחלקה', type: 'select', required: true, options: ['הנדסה - פיקוח', 'הנדסה - מעבדות', 'עירייה - מסמכים ואישורים', 'מי שמש', 'כיבוי אש', 'פיקוד העורף (הג"א)', 'חברת חשמל', 'בזק / תקשורת', 'נגישות', 'אחר'] },
+        { id: 'dept', label: 'מחלקה', type: 'select', required: true, options: ['הנדסה - פיקוח', 'הנדסה - מעבדות', 'עירייה - מסמכים ואישורים', 'מי שמש', 'כיבוי אש', 'פיקוד העורף (הג"א)', 'חברת חשמל', 'בזק / תקשורת', 'נגישות', 'אינסטלציה', 'אחר'] },
         { id: 'status', label: 'מצב', type: 'status', options: [
           { v: 'לא התחיל', color: 'gray' },
           { v: 'חסרים מסמכים', color: 'red' },
